@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Project Image Gallery</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        background: #f2f2f2;
+    }
+
+    h1 {
+        text-align: center;
+        margin: 20px 0;
+    }
+
+    /* ---- IMAGE GRID ---- */
+    .gallery {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 15px;
+        padding: 20px;
+    }
+
+    .gallery img {
+        width: 100%;
+        height: 180px;
+        object-fit: cover;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: transform 0.3s;
+    }
+
+    .gallery img:hover {
+        transform: scale(1.05);
+    }
+
+    /* ---- MODAL ---- */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.8);
+        justify-content: center;
+        align-items: center;
+    }
+
+    .modal img {
+        max-width: 90%;
+        max-height: 80%;
+        border-radius: 10px;
+    }
+
+    .close-btn {
+        position: absolute;
+        top: 20px;
+        right: 30px;
+        font-size: 40px;
+        color: white;
+        cursor: pointer;
+    }
+
+    /* ---- MOBILE ADJUSTMENTS ---- */
+    @media (max-width: 600px) {
+        .gallery img {
+            height: 150px;
+        }
+    }
+
+    /* ---- AUTH / LOGIN UI ---- */
+    .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.65);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+    }
+
+    .login-box {
+        background: #fff;
+        padding: 24px;
+        border-radius: 8px;
+        width: 320px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+
+    .login-box h2 {
+        margin: 0 0 12px 0;
+        font-size: 20px;
+    }
+
+    .login-box label {
+        display: block;
+        margin-top: 8px;
+        font-size: 13px;
+    }
+
+    .login-box input[type="text"],
+    .login-box input[type="password"] {
+        width: 100%;
+        padding: 8px 10px;
+        margin-top: 6px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-sizing: border-box;
+    }
+
+    .login-box .actions {
+        margin-top: 14px;
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+    }
+
+    .btn {
+        padding: 8px 12px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        background: #1976d2;
+        color: white;
+    }
+
+    .btn.secondary {
+        background: #e0e0e0;
+        color: #111;
+    }
+
+    .sr-only {
+        position: absolute !important;
+        height: 1px; width: 1px;
+        overflow: hidden;
+        clip: rect(1px, 1px, 1px, 1px);
+        white-space: nowrap;
+    }
+
+    .hidden { display: none !important; }
+</style>
+</head>
+
+<body>
+
+<h1>Student Project Image Gallery <button id="logoutBtn" class="btn secondary hidden" style="font-size:14px; margin-left:12px;">Logout</button></h1>
+
+<!-- ---- Gallery Grid ---- -->
+<div id="gallery" class="gallery hidden">
+    <img src="https://picsum.photos/id/1015/600/400" alt="Project 1">
+    <img src="https://picsum.photos/id/1025/600/400" alt="Project 2">
+    <img src="https://picsum.photos/id/1035/600/400" alt="Project 3">
+    <img src="https://picsum.photos/id/1045/600/400" alt="Project 4">
+    <img src="https://picsum.photos/id/1055/600/400" alt="Project 5">
+    <img src="https://picsum.photos/id/1065/600/400" alt="Project 6">
+</div>
+
+<!-- ---- Login Overlay (shown when not authenticated) ---- -->
+<div class="overlay" id="loginOverlay" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="login-box" role="document">
+        <h2 id="loginTitle">Sign in to view gallery</h2>
+        <form id="loginForm">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" required>
+
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+            <div id="loginError" aria-live="polite" style="color:#b00020; margin-top:8px; min-height:18px;"></div>
+
+            <div class="actions">
+                <button type="button" class="btn secondary" id="cancelLogin">Cancel</button>
+                <button type="submit" class="btn" id="submitLogin">Sign in</button>
+            </div>
+        </form>
+        <p style="margin-top:12px; font-size:13px; color:#555;">Tip: use <strong>admin</strong> / <strong>password123</strong> for demo.</p>
+    </div>
+</div>
+
+<!-- ---- Modal + Code Viewer ---- -->
+<div class="modal" id="imageModal" aria-hidden="true">
+    <div class="modal-inner" style="position:relative; width:90%; max-width:1100px;">
+        <span class="close-btn" onclick="closeModal()">&times;</span>
+        <div style="display:flex; gap:18px; align-items:flex-start;">
+            <div class="modal-media" style="flex:1; display:flex; align-items:center; justify-content:center;">
+                <img id="modalImg" style="max-width:100%; max-height:80vh; border-radius:10px;">
+            </div>
+
+            <div class="modal-code" style="width:420px; max-width:40%; background:#0b0b0b; color:#e6e6e6; padding:12px; border-radius:8px; box-sizing:border-box;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                    <strong id="codeFilename">Project files</strong>
+                    <div>
+                        <button id="downloadCode" class="btn secondary" style="font-size:12px;">Download</button>
+                        <button id="copyCode" class="btn" style="font-size:12px;">Copy</button>
+                    </div>
+                </div>
+                <div id="codeContainer" style="overflow:auto; max-height:70vh; border-radius:6px; background:#0b0b0b;">
+                    <pre id="codeView" style="white-space:pre-wrap; word-break:break-word; font-family:monospace; font-size:12px; margin:0; padding:8px;"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Embedded project files (for demo) -->
+<script>
+// Project files mapping. For demo we embed available project files so the modal can show their contents.
+const projectFiles = {
+    "Gallery fed endsem.html": `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Project Image Gallery</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        background: #f2f2f2;
+    }
+
+    h1 {
+        text-align: center;
+        margin: 20px 0;
+    }
+
+    /* ---- IMAGE GRID ---- */
+    .gallery {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 15px;
+        padding: 20px;
+    }
+
+    .gallery img {
+        width: 100%;
+        height: 180px;
+        object-fit: cover;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: transform 0.3s;
+    }
+
+    .gallery img:hover {
+        transform: scale(1.05);
+    }
+
+    /* ---- MODAL ---- */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.8);
+        justify-content: center;
+        align-items: center;
+    }
+
+    .modal img {
+        max-width: 90%;
+        max-height: 80%;
+        border-radius: 10px;
+    }
+
+    .close-btn {
+        position: absolute;
+        top: 20px;
+        right: 30px;
+        font-size: 40px;
+        color: white;
+        cursor: pointer;
+    }
+
+    /* ---- MOBILE ADJUSTMENTS ---- */
+    @media (max-width: 600px) {
+        .gallery img {
+            height: 150px;
+        }
+    }
+
+    /* ---- AUTH / LOGIN UI ---- */
+    .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.65);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+    }
+
+    .login-box {
+        background: #fff;
+        padding: 24px;
+        border-radius: 8px;
+        width: 320px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+
+    .login-box h2 {
+        margin: 0 0 12px 0;
+        font-size: 20px;
+    }
+
+    .login-box label {
+        display: block;
+        margin-top: 8px;
+        font-size: 13px;
+    }
+
+    .login-box input[type="text"],
+    .login-box input[type="password"] {
+        width: 100%;
+        padding: 8px 10px;
+        margin-top: 6px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-sizing: border-box;
+    }
+
+    .login-box .actions {
+        margin-top: 14px;
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+    }
+
+    .btn {
+        padding: 8px 12px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        background: #1976d2;
+        color: white;
+    }
+
+    .btn.secondary {
+        background: #e0e0e0;
+        color: #111;
+    }
+
+    .sr-only {
+        position: absolute !important;
+        height: 1px; width: 1px;
+        overflow: hidden;
+        clip: rect(1px, 1px, 1px, 1px);
+        white-space: nowrap;
+    }
+
+    .hidden { display: none !important; }
+</style>
+</head>
+
+<body>
+
+<h1>Student Project Image Gallery <button id="logoutBtn" class="btn secondary hidden" style="font-size:14px; margin-left:12px;">Logout</button></h1>
+
+<!-- ---- Gallery Grid ---- -->
+<div id="gallery" class="gallery hidden">
+    <img src="https://picsum.photos/id/1015/600/400" alt="Project 1">
+    <img src="https://picsum.photos/id/1025/600/400" alt="Project 2">
+    <img src="https://picsum.photos/id/1035/600/400" alt="Project 3">
+    <img src="https://picsum.photos/id/1045/600/400" alt="Project 4">
+    <img src="https://picsum.photos/id/1055/600/400" alt="Project 5">
+    <img src="https://picsum.photos/id/1065/600/400" alt="Project 6">
+</div>
+
+<!-- ---- Login Overlay (shown when not authenticated) ---- -->
+<div class="overlay" id="loginOverlay" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="login-box" role="document">
+        <h2 id="loginTitle">Sign in to view gallery</h2>
+        <form id="loginForm">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" required>
+
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+            <div id="loginError" aria-live="polite" style="color:#b00020; margin-top:8px; min-height:18px;"></div>
+
+            <div class="actions">
+                <button type="button" class="btn secondary" id="cancelLogin">Cancel</button>
+                <button type="submit" class="btn" id="submitLogin">Sign in</button>
+            </div>
+        </form>
+        <p style="margin-top:12px; font-size:13px; color:#555;">Tip: use <strong>admin</strong> / <strong>password123</strong> for demo.</p>
+    </div>
+</div>
+
+</body>
+</html>`
+};
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // Elements
+    const gallery = document.getElementById('gallery');
+    const images = gallery.querySelectorAll("img");
+    const modal = document.getElementById("imageModal");
+    const modalImg = document.getElementById("modalImg");
+    const codeView = document.getElementById('codeView');
+    const codeFilename = document.getElementById('codeFilename');
+    const downloadCode = document.getElementById('downloadCode');
+    const copyCode = document.getElementById('copyCode');
+
+    const loginOverlay = document.getElementById('loginOverlay');
+    const loginForm = document.getElementById('loginForm');
+    const usernameEl = document.getElementById('username');
+    const passwordEl = document.getElementById('password');
+    const loginError = document.getElementById('loginError');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const cancelLogin = document.getElementById('cancelLogin');
+
+    // Simple hard-coded credentials for demo. Replace with backend authentication as needed.
+    const VALID_USER = 'admin';
+    const VALID_PASS = 'password123';
+
+    function setAuthenticated(isAuth) {
+        if (isAuth) {
+            loginOverlay.classList.add('hidden');
+            gallery.classList.remove('hidden');
+            logoutBtn.classList.remove('hidden');
+            loginError.textContent = '';
+            // focus first image for keyboard users
+            if (images.length) images[0].focus();
+        } else {
+            loginOverlay.classList.remove('hidden');
+            gallery.classList.add('hidden');
+            logoutBtn.classList.add('hidden');
+            usernameEl.focus();
+        }
+    }
+
+    // Initialize from sessionStorage
+    const loggedIn = sessionStorage.getItem('loggedIn') === 'true';
+    setAuthenticated(loggedIn);
+
+    // Login flow
+    loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const user = usernameEl.value.trim();
+        const pass = passwordEl.value;
+        if (!user || !pass) {
+            loginError.textContent = 'Enter username and password.';
+            return;
+        }
+
+        if (user === VALID_USER && pass === VALID_PASS) {
+            sessionStorage.setItem('loggedIn', 'true');
+            setAuthenticated(true);
+        } else {
+            loginError.textContent = 'Invalid username or password.';
+            // minor security: don't reveal which part is wrong
+            passwordEl.value = '';
+            passwordEl.focus();
+        }
+    });
+
+    // Cancel just resets fields and focuses username (we require login to view gallery)
+    cancelLogin.addEventListener('click', () => {
+        loginForm.reset();
+        loginError.textContent = '';
+        usernameEl.focus();
+    });
+
+    // Logout
+    logoutBtn.addEventListener('click', () => {
+        sessionStorage.removeItem('loggedIn');
+        setAuthenticated(false);
+    });
+
+    // Image modal behavior (only active when images are visible)
+    images.forEach(img => {
+        // make images keyboard focusable for accessibility
+        img.setAttribute('tabindex', '0');
+        img.addEventListener('click', () => {
+            // Show modal
+            modal.style.display = 'flex';
+            modal.setAttribute('aria-hidden', 'false');
+            modalImg.src = img.src;
+            modalImg.alt = img.alt || '';
+
+            // Build combined project code string (all files)
+            const parts = [];
+            for (const [fname, content] of Object.entries(projectFiles)) {
+                parts.push('===== ' + fname + ' =====\n' + content + '\n\n');
+            }
+            const combined = parts.join('\n');
+            codeView.textContent = combined;
+            codeFilename.textContent = 'Project code (' + Object.keys(projectFiles).length + ' file(s))';
+
+            // prepare download blob for convenience
+            downloadCode.onclick = () => {
+                const blob = new Blob([combined], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'project-code.txt';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            };
+
+            copyCode.onclick = async () => {
+                try {
+                    await navigator.clipboard.writeText(combined);
+                    copyCode.textContent = 'Copied';
+                    setTimeout(() => copyCode.textContent = 'Copy', 1400);
+                } catch (err) {
+                    console.warn('Copy failed', err);
+                }
+            };
+        });
+        img.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                img.click();
+            }
+        });
+    });
+
+    // Close Modal
+    window.closeModal = function() {
+        modal.style.display = 'none';
+        modal.setAttribute('aria-hidden', 'true');
+        // clear image and code to free memory
+        modalImg.src = '';
+        codeView.textContent = '';
+        codeFilename.textContent = 'Project files';
+    }
+
+    // Close when clicking outside the image
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+});
+</script>
+
+</body>
+</html>
